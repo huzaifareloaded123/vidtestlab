@@ -7,9 +7,65 @@ const PLATFORMS = [
   { id: "tiktok", name: "TikTok", freeMinutes: 2 },
 ];
 
+function formatTime(secs: number) {
+  const m = Math.floor(secs / 60);
+  const s = Math.round(secs % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
 export default function Home() {
   const [selected, setSelected] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [duration, setDuration] = useState<number | null>(null);
+  const [tooLong, setTooLong] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const platform = PLATFORMS.find((p) => p.id === selected);
+
+  function resetUpload() {
+    setFile(null);
+    setDuration(null);
+    setTooLong(false);
+    setError(null);
+  }
+
+  function selectPlatform(id: string) {
+    setSelected(id);
+    resetUpload();
+  }
+
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f || !platform) return;
+    resetUpload();
+
+    if (!f.type.startsWith("video/")) {
+      setError("Please choose a video file.");
+      return;
+    }
+
+    const url = URL.createObjectURL(f);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+
+    video.onloadedmetadata = () => {
+      URL.revokeObjectURL(url);
+      const secs = video.duration;
+      setDuration(secs);
+      if (secs > platform.freeMinutes * 60) {
+        setTooLong(true);
+      } else {
+        setFile(f);
+      }
+    };
+
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      setError("Could not read this video. Try an MP4 file.");
+    };
+
+    video.src = url;
+  }
 
   return (
     <main className="min-h-screen bg-gray-950 text-white flex flex-col items-center px-6 py-16">
@@ -22,7 +78,7 @@ export default function Home() {
         {PLATFORMS.map((p) => (
           <button
             key={p.id}
-            onClick={() => setSelected(p.id)}
+            onClick={() => selectPlatform(p.id)}
             className={`rounded-xl border p-6 text-lg font-semibold transition ${
               selected === p.id
                 ? "border-white bg-gray-800"
@@ -39,9 +95,54 @@ export default function Home() {
           <p className="text-xl font-semibold mb-2">
             Upload your {platform.name} video
           </p>
-          <p className="text-gray-400">
+          <p className="text-gray-400 mb-6">
             Free plan: up to {platform.freeMinutes} minutes
           </p>
+
+          <label className="inline-block cursor-pointer rounded-lg bg-white px-6 py-3 font-semibold text-black hover:bg-gray-200">
+            Choose video
+            <input
+              type="file"
+              accept="video/*"
+              onChange={handleFile}
+              className="hidden"
+            />
+          </label>
+
+          {error && <p className="mt-6 text-red-400">{error}</p>}
+
+          {tooLong && duration !== null && (
+            <div className="mt-6 rounded-lg border border-yellow-600 bg-yellow-950 p-4">
+              <p className="font-semibold text-yellow-300">
+                Your video is {formatTime(duration)} long.
+              </p>
+              <p className="text-gray-300 mt-1">
+                The free plan allows up to {platform.freeMinutes} minutes on{" "}
+                {platform.name}. Upgrade to analyze videos up to 15 minutes.
+              </p>
+              <button
+                disabled
+                className="mt-4 rounded-lg bg-yellow-500 px-5 py-2 font-semibold text-black opacity-60"
+              >
+                Upgrade (coming soon)
+              </button>
+            </div>
+          )}
+
+          {file && duration !== null && (
+            <div className="mt-6 rounded-lg border border-green-700 bg-green-950 p-4">
+              <p className="font-semibold text-green-300">Video accepted</p>
+              <p className="text-gray-300 mt-1">
+                {file.name} ({formatTime(duration)})
+              </p>
+              <button
+                disabled
+                className="mt-4 rounded-lg bg-green-500 px-5 py-2 font-semibold text-black opacity-60"
+              >
+                Analyze (coming next)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </main>
