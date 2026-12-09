@@ -19,6 +19,7 @@ export default function Home() {
   const [duration, setDuration] = useState<number | null>(null);
   const [tooLong, setTooLong] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const platform = PLATFORMS.find((p) => p.id === selected);
 
@@ -34,9 +35,8 @@ export default function Home() {
     resetUpload();
   }
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f || !platform) return;
+  function processFile(f: File) {
+    if (!platform) return;
     resetUpload();
 
     if (!f.type.startsWith("video/")) {
@@ -67,6 +67,19 @@ export default function Home() {
     video.src = url;
   }
 
+  function handleInput(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (f) processFile(f);
+    e.target.value = "";
+  }
+
+  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragging(false);
+    const f = e.dataTransfer.files?.[0];
+    if (f) processFile(f);
+  }
+
   return (
     <main className="min-h-screen bg-gray-950 text-white flex flex-col items-center px-6 py-16">
       <h1 className="text-4xl font-bold mb-2">VidTestLab</h1>
@@ -91,25 +104,36 @@ export default function Home() {
       </div>
 
       {platform && (
-        <div className="mt-10 w-full max-w-2xl rounded-xl border border-dashed border-gray-600 p-10 text-center">
-          <p className="text-xl font-semibold mb-2">
-            Upload your {platform.name} video
-          </p>
-          <p className="text-gray-400 mb-6">
-            Free plan: up to {platform.freeMinutes} minutes
-          </p>
-
-          <label className="inline-block cursor-pointer rounded-lg bg-white px-6 py-3 font-semibold text-black hover:bg-gray-200">
-            Choose video
+        <div className="mt-10 w-full max-w-2xl">
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            className={`block cursor-pointer rounded-xl border-2 border-dashed p-10 text-center transition ${
+              dragging
+                ? "border-white bg-gray-800"
+                : "border-gray-600 hover:border-gray-400"
+            }`}
+          >
+            <p className="text-xl font-semibold mb-2">
+              Drag and drop your {platform.name} video here
+            </p>
+            <p className="text-gray-400 mb-4">or click to choose a file</p>
+            <p className="text-gray-500 text-sm">
+              Free plan: up to {platform.freeMinutes} minutes
+            </p>
             <input
               type="file"
               accept="video/*"
-              onChange={handleFile}
+              onChange={handleInput}
               className="hidden"
             />
           </label>
 
-          {error && <p className="mt-6 text-red-400">{error}</p>}
+          {error && <p className="mt-6 text-center text-red-400">{error}</p>}
 
           {tooLong && duration !== null && (
             <div className="mt-6 rounded-lg border border-yellow-600 bg-yellow-950 p-4">
