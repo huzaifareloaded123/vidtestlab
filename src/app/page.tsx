@@ -73,7 +73,7 @@ export default function Home() {
     e.target.value = "";
   }
 
-  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+  function handleDrop(e: React.DragEvent<HTMLLabelElement>) {
     e.preventDefault();
     setDragging(false);
     const f = e.dataTransfer.files?.[0];
